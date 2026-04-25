@@ -1,0 +1,131 @@
+@page "/event/{Id:int}"
+@using EventEase.Services
+@using static EventEase.Pages.Event
+@inject EventService EventService
+@inject UserService UserService
+@inject UserSessionState Session
+
+@if (!Session.IsLoggedIn)
+{
+    <section class="card shadow-sm border-0">
+        <div class="card-body p-5 text-center">
+            <h1 class="h3 mb-3">Log in to view event details</h1>
+            <p class="text-body-secondary mb-4">Event information is only available after you sign in.</p>
+            <a class="btn btn-primary px-4" href="/login">Log In</a>
+        </div>
+    </section>
+}
+else if (eventItem != null)
+{
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+        <div>
+            <h1 class="mb-1">Event Details</h1>
+            <p class="text-body-secondary mb-0">Update the event or manage your attendance.</p>
+        </div>
+    </div>
+
+    <section class="card shadow-sm border-0 mb-4">
+        <div class="card-body p-4">
+            <h2 class="h5 mb-3">Edit Event</h2>
+            <form class="row g-3" @onsubmit="HandleSubmit">
+                <div class="col-12 col-lg-5">
+                    <label class="form-label" for="details-name">Event name</label>
+                    <input id="details-name" class="form-control" @bind="eventItem.Name" type="text" required />
+                </div>
+                <div class="col-12 col-sm-6 col-lg-3">
+                    <label class="form-label" for="details-date">Date</label>
+                    <input id="details-date" class="form-control" @bind="eventItem.Date" type="date" />
+                </div>
+                <div class="col-12 col-sm-6 col-lg-4">
+                    <label class="form-label" for="details-location">Location</label>
+                    <input id="details-location" class="form-control" @bind="eventItem.Location" type="text" required />
+                </div>
+                <div class="col-12">
+                    <button class="btn btn-primary" type="submit">Save Changes</button>
+                </div>
+            </form>
+        </div>
+    </section>
+
+    <section class="card shadow-sm border-0">
+        <div class="card-body p-4">
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3">
+                <h2 class="h5 mb-0">Attendees</h2>
+                <div class="d-flex gap-2">
+                    <button class="btn btn-outline-success btn-sm" type="button" @onclick="MarkAttending">Attend</button>
+                    <button class="btn btn-outline-secondary btn-sm" type="button" @onclick="MarkNotAttending">Not Attending</button>
+                </div>
+            </div>
+
+            @if (eventItem.Attendees.Count > 0)
+            {
+                <ul class="list-group list-group-flush">
+                    @foreach (var attendee in eventItem.Attendees)
+                    {
+                        <li class="list-group-item px-0">@users.FirstOrDefault(u => u.Id == attendee)?.Name</li>
+                    }
+                </ul>
+            }
+            else
+            {
+                <p class="text-body-secondary mb-0">No attendees yet.</p>
+            }
+        </div>
+    </section>
+}
+else
+{
+    <section class="card shadow-sm border-0">
+        <div class="card-body p-5 text-center">
+            <h1 class="h3 mb-3">Event not found</h1>
+            <p class="text-body-secondary mb-0">This event may have been removed.</p>
+        </div>
+    </section>
+}
+
+@code {
+    [Parameter]
+    public int Id {get;set;}
+    private EventModel? eventItem;
+    public List<Registration.UserModel> users => UserService.GetUsers();
+
+    protected override void OnInitialized()
+    {
+        eventItem = EventService.GetEvents().FirstOrDefault(e=>e.Id == Id);
+    }
+
+    private void HandleSubmit()
+    {
+        EventService.SaveEventAndReturnHome(eventItem);
+    }
+
+    private void MarkAttending()
+    {
+        if (eventItem is null || !Session.IsLoggedIn)
+        {
+            return;
+        }
+
+        int userId = users.FirstOrDefault(u => u.Name == Session.UserName)?.Id ?? -1;
+        if (userId > 0 && !eventItem.Attendees.Contains(userId))
+        {
+            eventItem.Attendees.Add(userId);
+            EventService.ModifyEvent(eventItem);
+        }
+    }
+
+    private void MarkNotAttending()
+    {
+        if (eventItem is null || !Session.IsLoggedIn)
+        {
+            return;
+        }
+
+        int userId = users.FirstOrDefault(u => u.Name == Session.UserName)?.Id ?? -1;
+        if (userId > 0 && eventItem.Attendees.Contains(userId))
+        {
+            eventItem.Attendees.Remove(userId);
+            EventService.ModifyEvent(eventItem);
+        }
+    }
+}
